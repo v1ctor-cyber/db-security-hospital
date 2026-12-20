@@ -12,7 +12,7 @@ def get_conn():
         host="localhost",
         database="hospital_security",
         user="postgres",
-        password=os.environ.get("DB_PASSWORD", "victor1710")
+        password=os.environ["DB_PASSWORD"]
     )
 
 # VULNERÁVEL — SQL Injection via concatenação de string

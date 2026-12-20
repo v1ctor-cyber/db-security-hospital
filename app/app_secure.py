@@ -10,12 +10,13 @@ app = Flask(__name__)
 
 
 def get_conn():
-        return psycopg2.connect(
-            host="localhost",
-            database="hospital_security",
-            user="postgres",
-            password=os.environ["DB_PASSWORD"]
-        )
+    return psycopg2.connect(
+        host="localhost",
+        database="hospital_security",
+        user="postgres",
+        password=os.environ["DB_PASSWORD"]
+    )
+
 
 def registrar_log(id_usuario, operacao, tabela, ip):
     conn = get_conn()

@@ -1,89 +1,100 @@
 # 🏥 Hospital Security Monitoring Lab
 
-Laboratório prático de cibersegurança desenvolvido para simular monitoramento, auditoria e proteção de dados em um ambiente hospitalar.
+Laboratório prático de cibersegurança que simula um ambiente hospitalar para estudar autenticação, auditoria de acessos e SQL Injection.
 
-O projeto demonstra como decisões de segurança aplicadas desde a modelagem do banco de dados reduzem riscos de acesso indevido, vazamento de informações sensíveis e ataques de SQL Injection.
+O projeto compara duas versões de um login: uma **vulnerável**, onde o ataque funciona, e uma **segura**, que o bloqueia com queries parametrizadas e hash bcrypt. Também inclui um modelo de banco com tabelas de autenticação e auditoria desde o desenho inicial.
 
 ---
 
 ## 🎯 Objetivos
 
-* Implementar controles de segurança em banco de dados
-* Registrar e auditar acessos a informações sensíveis
-* Detectar comportamentos suspeitos através de logs
-* Demonstrar vulnerabilidades e suas mitigações
-* Simular cenários utilizados por equipes SOC e Blue Team
+* Modelar um banco hospitalar com autenticação e auditoria desde o início
+* Demonstrar SQL Injection em um login vulnerável
+* Demonstrar a mitigação com queries parametrizadas e bcrypt
+* Registrar tentativas de login (sucesso e falha) numa tabela de auditoria
+* Praticar consultas de auditoria usadas em rotinas de SOC
 
 ---
 
-## 🔐 Controles de Segurança Implementados
+## 🔐 O que está implementado
 
-### Auditoria de Acessos
+### Autenticação segura (`app_secure.py`)
 
-A tabela `LOG_ACESSO` registra:
+* Queries parametrizadas (o dado do usuário nunca entra na string SQL)
+* Senhas verificadas com bcrypt
+* Mesma resposta (401) para usuário inexistente e senha errada
 
-* Usuário autenticado
-* Endereço IP
-* Data e hora do acesso
-* Operação realizada
-* Recursos acessados
+### Auditoria de login
 
-Esses registros permitem identificar atividades anômalas e apoiar investigações de incidentes.
+A tabela `log_acesso` registra a operação, a tabela acessada, data e hora, IP de origem e o usuário, quando a autenticação funciona. Em falhas, o `id_usuario` fica nulo e a operação é `TENTATIVA_FALHA`.
 
-### Proteção de Credenciais
+### Modelagem
 
-O sistema nunca armazena senhas em texto puro.
+Autenticação (`usuario_sistema`) e auditoria (`log_acesso`) fazem parte do modelo desde o início. Os dados clínicos ficam em tabelas separadas (`prontuario`, `prescricao`, `exame`, `internacao`). Diagramas em `docs/diagrama.png` e `der.md`.
 
-* Hashing com bcrypt
-* Verificação segura de credenciais
-* Redução do impacto em caso de vazamento de dados
+### Consultas de auditoria
 
-### Segregação de Dados Sensíveis
-
-Informações médicas foram separadas em tabelas específicas para reduzir exposição desnecessária e aplicar o princípio do menor privilégio.
+O `queries.sql` traz consultas de exemplo, incluindo a detecção de acessos fora do horário comercial (antes das 8h ou depois das 18h).
 
 ---
 
 ## ⚔️ Laboratório SQL Injection
 
-O projeto contém duas versões da aplicação:
+O projeto contém duas versões do login, cada uma em uma porta.
 
-### Aplicação Vulnerável
+### Aplicação vulnerável (`app_vuln.py`, porta 5000)
 
-`app_vuln.py`
+* Monta a query concatenando texto (SQL Injection)
+* Compara a senha digitada diretamente com a coluna `senha_hash`
+* Roda com `debug=True`
 
-Demonstra falhas comuns encontradas em sistemas reais:
-
-* SQL Injection
-* Comparação de senhas em texto puro
-* Escalada de privilégios
-
-Payload utilizado:
+Payload usado no ataque 1:
 
 ```sql
 ' OR '1'='1'--
 ```
 
-### Aplicação Segura
-
-`app_secure.py`
-
-Implementa:
+### Aplicação segura (`app_secure.py`, porta 5001)
 
 * Queries parametrizadas
-* Hash de senhas com bcrypt
-* Registro automático de auditoria
-* Validação segura de autenticação
+* Verificação com bcrypt
+* Registro de auditoria a cada tentativa de login
 
 ---
 
-## 🧪 Resultados dos Testes
+## 🧪 Resultados observados (`attacks.py`)
 
-| Cenário         | Vulnerável | Seguro      |
-| --------------- | ---------- | ----------- |
-| Bypass de Login | ✅ Sucesso  | ❌ Bloqueado |
-| SQL Injection   | ✅ Sucesso  | ❌ Bloqueado |
-| Login Legítimo  | ✅ Sucesso  | ✅ Sucesso   |
+| Cenário                                    | Vulnerável                                  | Seguro                |
+| ------------------------------------------ | ------------------------------------------- | --------------------- |
+| Bypass de login (`' OR '1'='1'--`)         | ✅ Entrou (200)                              | ❌ Bloqueado (401)     |
+| Login como usuário específico (`admin'--`) | ❌ 401: o usuário `admin` não existe no banco de teste | ❌ Bloqueado (401)     |
+| Login legítimo (`ricardo.lima`)            | Só funciona se a senha estiver em texto puro na coluna | ✅ Sucesso (200)       |
+
+> Foram testados apenas estes dois payloads. O resultado mostra que a versão segura os bloqueou, e não que ela é imune a SQL Injection.
+
+---
+
+## ⚠️ Limitações conhecidas
+
+Este é um laboratório de estudo, não um sistema para uso real:
+
+* Os dois apps conectam ao banco como `postgres` (superusuário). Ainda não há usuário de banco com permissões mínimas
+* As únicas rotas são `/login`, então os dados clínicos não são acessados pelos apps
+* A falha de login não registra **qual login foi tentado**
+* Não há limite de tentativas nem bloqueio de conta
+* No app seguro, senhas com mais de 72 bytes causam erro 500 (limite do bcrypt)
+* O repositório não inclui dados de exemplo (veja a observação em "Como Executar")
+* O pipeline de CI executa Bandit e Safety, mas não bloqueia o build
+* Não há testes automatizados
+* CPF e dados clínicos são armazenados sem criptografia
+
+## 🗺️ Próximos passos
+
+* Criar `seed.sql` com dados de exemplo
+* Criar um usuário de banco com permissões mínimas para o app seguro
+* Registrar o login tentado nas falhas de autenticação
+* Tornar o CI bloqueante e adicionar `requirements.txt`
+* Adicionar testes automatizados
 
 ---
 
@@ -114,16 +125,17 @@ Implementa:
 ## 📂 Estrutura
 
 ```text
+.github/workflows/security.yml
 app/
 ├── app_vuln.py
 ├── app_secure.py
 └── attacks.py
 assets/
 docs/
+der.md
 queries.sql
 schema.dbml
 schema.sql
-der.md
 ```
 
 ---
@@ -135,6 +147,7 @@ der.md
 * PostgreSQL
 * psycopg2
 * bcrypt
+* requests
 * GitHub Actions
 * Bandit
 * Safety
@@ -157,9 +170,9 @@ CREATE DATABASE hospital_security;
 ```
 
 2. Conecte ao banco `hospital_security` e execute o `schema.sql`.
-3. (Opcional) O `queries.sql` traz consultas de exemplo e de auditoria, como acessos fora do horário comercial.
+3. (Opcional) O `queries.sql` traz consultas de exemplo e de auditoria.
 
-> **Observação:** o repositório ainda não inclui dados de exemplo. Para testar o login, cadastre um usuário na tabela `usuario_sistema`. O app seguro espera a coluna `senha_hash` com hash bcrypt, enquanto o app vulnerável compara a senha digitada diretamente com essa coluna. Por isso o teste de "login normal" do `attacks.py` (usuário `ricardo.lima`) só funciona depois de você cadastrar esse usuário.
+> **Observação:** o repositório ainda não inclui dados de exemplo. Para testar o login, cadastre um usuário na tabela `usuario_sistema`. O app seguro espera a coluna `senha_hash` com hash bcrypt, enquanto o app vulnerável compara a senha digitada diretamente com essa coluna. O teste de "login normal" do `attacks.py` (usuário `ricardo.lima`) só funciona depois de você cadastrar esse usuário.
 
 ### 2. Dependências
 
@@ -169,13 +182,13 @@ pip install flask psycopg2-binary bcrypt requests
 
 ### 3. Senha do banco
 
-Os apps leem a senha do PostgreSQL da variável de ambiente `DB_PASSWORD`. Ela é obrigatória: sem ela, o app não inicia. Defina-a no terminal antes de rodar (no PowerShell):
+Os apps leem a senha do PostgreSQL da variável de ambiente `DB_PASSWORD`. Defina-a no terminal antes de rodar (no PowerShell):
 
 ```powershell
 $env:DB_PASSWORD = "sua-senha"
 ```
 
-A variável vale só para aquele terminal. Nunca grave a senha no código nem faça commit de um arquivo `.env`.
+Sem a variável, o app inicia, mas as requisições de login falham com erro 500. A variável vale só para aquele terminal. Nunca grave a senha no código nem faça commit de um arquivo `.env`.
 
 ### 4. Iniciar as aplicações
 

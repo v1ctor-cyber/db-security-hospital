@@ -8,12 +8,12 @@ app = Flask(__name__)
 
 
 def get_conn():
-    return psycopg2.connect(
-        host="localhost",
-        database="hospital_security",
-        user="postgres",
-        password=os.environ["DB_PASSWORD"]
-    )
+        return psycopg2.connect(
+            host="localhost",
+            database="hospital_security",
+            user="postgres",
+            password=os.environ["DB_PASSWORD"]
+        )
 
 # VULNERÁVEL — SQL Injection via concatenação de string
 

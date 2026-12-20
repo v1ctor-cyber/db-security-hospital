@@ -114,15 +114,15 @@ Implementa:
 ## 📂 Estrutura
 
 ```text
-documentos/
-aplicativo/
+app/
 ├── app_vuln.py
 ├── app_secure.py
-├── ataques.py
-
-esquema.sql
-consultas.sql
-esquema.dbml
+└── attacks.py
+assets/
+docs/
+queries.sql
+schema.dbml
+schema.sql
 der.md
 ```
 
@@ -143,26 +143,60 @@ der.md
 
 ## 🚀 Como Executar
 
-1. Criar banco PostgreSQL
-2. Executar `esquema.sql`
-3. Executar `consultas.sql`
-4. Instalar dependências
+### Pré-requisitos
+
+* Python 3
+* PostgreSQL instalado e rodando localmente
+
+### 1. Banco de dados
+
+1. Crie o banco, com este nome exato (os apps se conectam a ele):
+
+```sql
+CREATE DATABASE hospital_security;
+```
+
+2. Conecte ao banco `hospital_security` e execute o `schema.sql`.
+3. (Opcional) O `queries.sql` traz consultas de exemplo e de auditoria, como acessos fora do horário comercial.
+
+> **Observação:** o repositório ainda não inclui dados de exemplo. Para testar o login, cadastre um usuário na tabela `usuario_sistema`. O app seguro espera a coluna `senha_hash` com hash bcrypt, enquanto o app vulnerável compara a senha digitada diretamente com essa coluna. Por isso o teste de "login normal" do `attacks.py` (usuário `ricardo.lima`) só funciona depois de você cadastrar esse usuário.
+
+### 2. Dependências
 
 ```bash
 pip install flask psycopg2-binary bcrypt requests
 ```
 
-5. Iniciar aplicações
+### 3. Senha do banco
+
+Os apps leem a senha do PostgreSQL da variável de ambiente `DB_PASSWORD`. Ela é obrigatória: sem ela, o app não inicia. Defina-a no terminal antes de rodar (no PowerShell):
+
+```powershell
+$env:DB_PASSWORD = "sua-senha"
+```
+
+A variável vale só para aquele terminal. Nunca grave a senha no código nem faça commit de um arquivo `.env`.
+
+### 4. Iniciar as aplicações
+
+Cada app fica rodando e ocupa o terminal, então use **dois terminais**, com `DB_PASSWORD` definida em ambos:
 
 ```bash
+# Terminal 1: app vulnerável (porta 5000)
 python app/app_vuln.py
+
+# Terminal 2: app seguro (porta 5001)
 python app/app_secure.py
 ```
 
-6. Executar ataques
+> **Aviso:** o app vulnerável é inseguro de propósito (SQL Injection e `debug=True`). Rode somente na sua máquina e não o exponha na rede.
+
+### 5. Executar os ataques
+
+Com os dois apps rodando, abra um terceiro terminal:
 
 ```bash
-python app/ataques.py
+python app/attacks.py
 ```
 
 ---
@@ -171,7 +205,7 @@ python app/ataques.py
 
 Victor Silva
 
-Estudante de Engenharia de Software com foco em Cibersegurança, SOC e Blue Team.
+Estudante de Engenharia de Software com foco em Cibersegurança.
 
 LinkedIn:
 https://linkedin.com/in/victor-cyber
